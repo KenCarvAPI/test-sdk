@@ -26,7 +26,7 @@ import { IPFSClient, type IPFSClientConfig } from './ipfs-client.js';
 import { SubgraphClient } from './subgraph-client.js';
 import { FeedbackManager } from './feedback-manager.js';
 import { AgentIndexer } from './indexer.js';
-import { Agent } from './agent.js';
+import { Agent, type AgentRegistrationOptions } from './agent.js';
 import {
   DEFAULT_REGISTRIES,
   DEFAULT_SUBGRAPH_URLS,
@@ -240,8 +240,12 @@ export class SDK {
 
   /**
    * Create a new agent (off-chain object in memory)
+   * @param name Agent name
+   * @param description Agent description
+   * @param image Optional image URI
+   * @param options Optional registration options (e.g., mintPrice for paid minting)
    */
-  createAgent(name: string, description: string, image?: URI): Agent {
+  createAgent(name: string, description: string, image?: URI, options?: AgentRegistrationOptions): Agent {
     const registrationFile: RegistrationFile = {
       name,
       description,
@@ -255,7 +259,7 @@ export class SDK {
       metadata: {},
       updatedAt: Math.floor(Date.now() / 1000),
     };
-    return new Agent(this, registrationFile);
+    return new Agent(this, registrationFile, options);
   }
 
   /**

@@ -20,6 +20,14 @@ import { IDENTITY_REGISTRY_ABI } from './contracts.js';
 import { normalizeEcdsaSignature, recoverTypedDataSigner } from '../utils/signatures.js';
 
 /**
+ * Options for agent registration
+ */
+export interface AgentRegistrationOptions {
+  /** Mint price in wei (for paid minting contracts) */
+  mintPrice?: bigint;
+}
+
+/**
  * Agent class for managing individual agents
  */
 export class Agent {
@@ -28,10 +36,28 @@ export class Agent {
   private _dirtyMetadata = new Set<string>();
   private _lastRegisteredWallet?: Address;
   private _lastRegisteredEns?: string;
+  private _mintPrice?: bigint;
 
-  constructor(private sdk: SDK, registrationFile: RegistrationFile) {
+  constructor(private sdk: SDK, registrationFile: RegistrationFile, options?: AgentRegistrationOptions) {
     this.registrationFile = registrationFile;
     this._endpointCrawler = new EndpointCrawler(5000);
+    this._mintPrice = options?.mintPrice;
+  }
+
+  /**
+   * Set mint price for paid minting contracts
+   * @param price Mint price in wei
+   */
+  setMintPrice(price: bigint): this {
+    this._mintPrice = price;
+    return this;
+  }
+
+  /**
+   * Get current mint price
+   */
+  get mintPrice(): bigint | undefined {
+    return this._mintPrice;
   }
 
   // Read-only properties
@@ -916,6 +942,12 @@ export class Agent {
 
     const identityRegistryAddress = this.sdk.identityRegistryAddress();
     
+    // Build transaction options with optional mint price
+    const txOptions: { value?: bigint } = {};
+    if (this._mintPrice !== undefined) {
+      txOptions.value = this._mintPrice;
+    }
+    
     // If we have metadata, use register(string, tuple[])
     // Otherwise use register() with no args
     let txHash: `0x${string}`;
@@ -925,6 +957,7 @@ export class Agent {
         abi: IDENTITY_REGISTRY_ABI,
         functionName: 'register',
         args: ['', metadataEntries],
+        ...txOptions,
       });
     } else {
       txHash = await this.sdk.chainClient.writeContract({
@@ -932,6 +965,7 @@ export class Agent {
         abi: IDENTITY_REGISTRY_ABI,
         functionName: 'register',
         args: [],
+        ...txOptions,
       });
     }
 
@@ -951,12 +985,20 @@ export class Agent {
     // Collect metadata for registration
     const metadataEntries = this._collectMetadataForRegistration();
 
+    // Build transaction options with optional mint price
+    const txOptions: { value?: bigint } = {};
+    if (this._mintPrice !== undefined) {
+      txOptions.value = this._mintPrice;
+    }
+
+    // Register with URI and metadata
     const identityRegistryAddress = this.sdk.identityRegistryAddress();
     const txHash: `0x${string}` = await this.sdk.chainClient.writeContract({
       address: identityRegistryAddress,
       abi: IDENTITY_REGISTRY_ABI,
       functionName: 'register',
       args: [agentUri, metadataEntries],
+      ...txOptions,
     });
 
     // Wait for transaction
